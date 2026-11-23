@@ -2,16 +2,16 @@
 # Script: 05_analysis_timeseries.R
 # Purpose: Run ADF stationarity tests, VAR lag selection, and pairwise Granger
 #          causality tests for pre-crisis and full-sample periods.
-# Inputs:  data/processed/pw.rds
+# Inputs:  data/processed/fx_pw.rds
 # Outputs: outputs/tables/adf_results.csv
 #          outputs/tables/varselect_selection.csv
 #          outputs/tables/granger_all.csv
-# Depends on: R/00_config.R, R/04_features.R
+# Depends on: R/00_config.R, R/04_fx_panel.R
 # ------------------------------------------------------------------------------
 
 source(here::here("R", "00_config.R"))
 
-pw <- readRDS(file.path(PATH_PROCESSED, "pw.rds"))
+pw <- readRDS(file.path(PATH_PROCESSED, "fx_pw.rds"))
 
 # ---- ADF tests ---------------------------------------------------------------
 # Time series tests:
@@ -29,15 +29,15 @@ print(adf_results)
 readr::write_csv(adf_results, file.path(PATH_TABLES, "adf_results.csv"))
 
 # Interpretation (raw assignment):
-# Exchange rates for IDN, MYS, and PHL are non-stationary at levels but become
-# stationary after first-differencing, consistent with I(1) processes.
+# Exchange rates for the included countries are non-stationary at levels but
+# become stationary after first-differencing, consistent with I(1) processes.
 
 # ---- VAR lag selection and Granger causality ---------------------------------
 # For causality testing, we use Granger causality because the data are time
 # series and stationary in first differences; it is effectively a lagged OLS
 # F-test.
 
-countries <- c("IDN", "MYS", "PHL")
+countries <- sort(unique(pw$COUNTRY))
 fx_wide <- pw |>
   dplyr::select(date, COUNTRY, dl_fx) |>
   tidyr::pivot_wider(names_from = COUNTRY, values_from = dl_fx) |>
@@ -67,6 +67,8 @@ p <- 1
 country_pairs <- tidyr::expand_grid(cause = countries, effect = countries) |>
   dplyr::filter(cause != effect)
 
+n_directed_pairs <- nrow(country_pairs)
+
 # Run Granger tests for pre-July-1997 and full sample. July 1997 is the
 # inflection point; pre-period acts as the "normal" market.
 granger_all <- dplyr::bind_rows(
@@ -79,7 +81,7 @@ granger_all <- dplyr::bind_rows(
 ) |>
   dplyr::mutate(
     sig_5pct = p_value < 0.05,
-    p_bonf = pmin(p_value * 6, 1)
+    p_bonf = pmin(p_value * n_directed_pairs, 1)
   )
 
 print(granger_all, n = Inf, width = Inf)

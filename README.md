@@ -1,6 +1,6 @@
 # Agent-Based Modelling Approach to Forecasting the Asian Financial Crisis
 
-This project is an early empirical/pre-modeling pipeline for a dissertation on agent-based modelling (ABM) approaches to forecasting the Asian Financial Crisis (AFC). It assembles monthly macro-financial data for Thailand, Indonesia, Malaysia, and the Philippines, harmonizes gaps in real effective exchange rates, and constructs exchange-rate change measures. The cleaned data are then used for exploratory diagnostics—ADF stationarity tests, pairwise Granger causality tests, and VAR lag selection—to assess whether macro fundamentals moved with exchange-market conditions before/during the AFC and to inform behavioral assumptions for later ABM work.
+This project is an early empirical/pre-modeling pipeline for a dissertation on agent-based modelling (ABM) approaches to forecasting the Asian Financial Crisis (AFC). It assembles monthly macro-financial data for Thailand, Indonesia, Malaysia, and the Philippines, harmonizes gaps in real effective exchange rates, and constructs exchange-rate change measures. A dedicated FX-only panel keeps all four countries in the ADF/Granger analysis. The cleaned data are then used for exploratory diagnostics—ADF stationarity tests, pairwise Granger causality tests, and VAR lag selection—to assess whether macro fundamentals moved with exchange-market conditions before/during the AFC and to inform behavioral assumptions for later ABM work.
 
 ## Data sources
 
@@ -28,9 +28,12 @@ This project is an early empirical/pre-modeling pipeline for a dissertation on a
 | `R/02_import_fred_reer.R` | Fills IDN/THA REER gaps via FRED/OECD/BIS; rebases/splices/interpolates; merges into panel | `data/processed/panel_wide_with_reer.rds`, `outputs/tables/reer_fill_confirmation.csv` |
 | `R/03_clean.R` | Handles dates, completes monthly grid, interpolates short gaps (`maxgap=3`), builds model dataset `rdf` | `data/processed/rdf.rds`, `outputs/tables/na_check_by_country.csv`, `outputs/tables/phl_na_rows.csv`, `outputs/tables/rdf_summary_by_country.txt` |
 | `R/04_features.R` | Constructs `res_usd`, `dl_fx`, `dl_res`, lagged predictors (`reer_gap_l1`, `credit_g12_l1`, `m2_res_l1`, `res_g6_l1`) | `data/processed/pw.rds` |
-| `R/05_analysis_timeseries.R` | Runs ADF tests, VAR lag selection, pairwise Granger causality pre-July 1997 vs full sample | `outputs/tables/adf_results.csv`, `outputs/tables/varselect_selection.csv`, `outputs/tables/granger_all.csv` |
+| `R/04_fx_panel.R` | Builds an FX-only monthly panel from the raw IMF data for all four countries (THA included), checks/interpolates `fx_usd_eop`, and computes `dl_fx` | `data/processed/fx_pw.rds`, `outputs/tables/fx_panel_check.csv` |
+| `R/05_analysis_timeseries.R` | Runs ADF tests, VAR lag selection, and pairwise Granger causality for all four countries, with Bonferroni over 12 directed pairs, pre-July 1997 vs full sample | `outputs/tables/adf_results.csv`, `outputs/tables/varselect_selection.csv`, `outputs/tables/granger_all.csv` |
 | `R/07_visualisation.R` | Builds Granger causality heatmap; easy to extend with additional plots | `outputs/figures/granger_causality_heatmap.png` |
-| `R/run_all.R` | Sources scripts 00-05 and 07 in order for one-command execution | All pipeline artifacts |
+| `R/run_all.R` | Sources 00, 01, 04_fx_panel, 05 and 07 in order for one-command execution | All pipeline artifacts |
+
+The default `run_all.R` path is `00 → 01 → 04_fx_panel → 05 → 07`; `02_import_fred_reer.R`, `03_clean.R`, and `04_features.R` are retained for the broader REER/`rdf` pipeline.
 
 ## How to run
 
@@ -59,13 +62,15 @@ This project is an early empirical/pre-modeling pipeline for a dissertation on a
 
 ## Findings (from the original analysis)
 
-- **Granger causality**: Pre-July 1997, there is no significant cross-border causality between exchange-rate depreciation series, consistent with isolatory managed/fixed exchange-rate regimes. In the full 1980s-1999 sample, there is relatively heavy confluence between markets (save for Indonesia and Philippines), indicating that transition to more flexible dynamics during the 1997–1998 AFC catalyzed spillovers.
+- **ADF stationarity**: For all four countries, `fx_usd_eop` is non-stationary in levels (p > 0.4) and stationary in first differences (p = 0.01, the printed floor), consistent with I(1) depreciation series.
+- **Granger causality (FX-only panel, THA included)**: Pre-July 1997, no directed pair is significant after Bonferroni correction over 12 directed pairs, consistent with isolatory managed/fixed exchange-rate regimes. In the full sample (labelled `1980s-1999` in the outputs), several directed links are significant after correction, including links into and out of THA, indicating that transition to more flexible dynamics during the 1997–1998 AFC catalyzed spillovers.
 
 These findings are reported as exploratory evidence for later ABM assumptions and should not be over-interpreted beyond the original assignment scope.
 
 ## Known limitations
 
 - **Thailand excluded from model dataset (`rdf`)**: Thailand has REER/data-gap issues in the early period; after cleaning, `rdf` excludes `THA` and keeps `IDN`, `MYS`, `PHL`.
+- **FX-only time-series panel**: ADF/Granger tests use `data/processed/fx_pw.rds` (all four countries, built from `fx_usd_eop`); `rdf` and `pw` remain the broader cleaned datasets and are not on the default time-series path.
 - **Sample end for model dataset**: `rdf` is filtered to `date <= 2007-12-01` and then `drop_na()` is applied.
 - **Granger lag choice**: VAR selection reports AIC/SC criteria; the analysis uses `p = 1` as in the raw assignment.
 - **Raw assignment provenance**: the original working Rmd is preserved at `archive/raw_assignment.Rmd`; methodology/parameters were kept unchanged during refactor.

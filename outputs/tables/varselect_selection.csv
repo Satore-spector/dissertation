@@ -1,5 +1,5 @@
 criterion,lag
 AIC(n),9
-HQ(n),9
+HQ(n),8
 SC(n),1
 FPE(n),9
